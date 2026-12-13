@@ -294,6 +294,7 @@
     <div class="perfil-grid">
       <button class="perfil-btn" id="btn-secretaria"><i class="ti ti-building picon"></i><div class="pname">Secretaria</div><div class="pdesc">Registrar e alocar demandas por equipe</div></button>
       <button class="perfil-btn" id="btn-fiscal"><i class="ti ti-eye picon"></i><div class="pname">Relatório</div><div class="pdesc">Painel completo, dashboard e relatórios</div></button>
+      <button class="perfil-btn" id="btn-pontos" style="grid-column:1/-1"><i class="ti ti-trash picon"></i><div class="pname">Pontos de descarte</div><div class="pdesc">Mapa dos pontos, prazos de limpeza e histórico</div></button>
     </div>
     <p class="perfil-section-label">Encarregado de equipe</p>
     <div class="equipe-grid">
@@ -408,6 +409,20 @@
       <div id="lista-equipe"></div>
     </div>
 
+    <div id="sec-pontos" class="section">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <div id="pontos-resumo" style="font-size:13px;color:var(--text2)"></div>
+        <button class="btn btn-primary btn-sm" id="btn-novo-ponto"><i class="ti ti-plus"></i> Novo ponto</button>
+      </div>
+      <div id="barra-pontos"></div>
+      <div class="chips"><button class="chip ativo" data-pontos-filtro="todos">Todos</button><button class="chip atr" data-pontos-filtro="atrasados">⏰ Atrasados</button></div>
+      <div id="pontos-mapa" style="height:420px;border-radius:var(--radius-lg);overflow:hidden;border:1px solid var(--border);margin:6px 0 6px;position:relative;z-index:0;isolation:isolate"></div>
+      <p style="font-size:11px;color:var(--text3);margin:0 0 14px;line-height:1.6">
+        <span style="color:#c0392b">●</span> atrasado (número = dias de atraso) · <span style="color:#d49a00">●</span> vence em breve · <span style="color:#1a6640">●</span> em dia (número = dias que faltam) · <span style="color:#8a8780">●</span> sem registro
+      </p>
+      <div id="pontos-lista"></div>
+    </div>
+
     <div id="sec-mapa" class="section">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <p style="font-size:13px;color:var(--text2);margin:0">
@@ -437,10 +452,73 @@
   </div>
 </div>
 
+<!-- MODAIS – PONTOS DE DESCARTE -->
+<div id="modal-ponto" class="modal-wrap" style="display:none">
+  <div class="modal modal-lg">
+    <h3 id="ponto-titulo-modal"><i class="ti ti-trash"></i> Novo ponto de descarte</h3>
+    <div class="field"><label>Nome do ponto</label><input type="text" id="ponto-nome" placeholder="Ex: Descarte ao lado da UBS Vila Tibério"></div>
+    <div class="field"><label>Endereço / referência</label><input type="text" id="ponto-endereco" placeholder="Ex: Rua Fulano, 120 - Vila Tibério"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      <button class="btn btn-sm" id="btn-ponto-localizar" type="button"><i class="ti ti-search"></i> Localizar pelo endereço</button>
+      <button class="btn btn-sm" id="btn-ponto-gps" type="button"><i class="ti ti-current-location"></i> Usar minha posição</button>
+    </div>
+    <div class="field"><label>Ou cole coordenadas / link do Google Maps</label>
+      <div style="display:flex;gap:6px"><input type="text" id="ponto-coord" placeholder="-21.1775, -47.8103" style="flex:1"><button class="btn btn-sm" id="btn-ponto-colar" type="button">Usar</button></div>
+    </div>
+    <div id="ponto-minimapa" style="height:230px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);position:relative;z-index:0;isolation:isolate"></div>
+    <p id="ponto-coord-info" style="font-size:12px;color:var(--text2);margin:6px 0 14px"></p>
+    <input type="hidden" id="ponto-lat"><input type="hidden" id="ponto-lng">
+    <div class="field"><label>Limpar a cada (dias)</label><input type="number" id="ponto-intervalo" min="1" max="730" value="45" inputmode="numeric"></div>
+    <div class="field"><label>Observações (opcional)</label><textarea id="ponto-obs" style="min-height:60px" placeholder="Ex: Acesso pelo portão lateral; precisa de caminhão."></textarea></div>
+    <div id="ponto-bloco-data">
+      <div class="field"><label>Última limpeza (opcional)</label><input type="date" id="ponto-ultima"></div>
+      <button class="btn btn-sm" id="btn-ponto-historico" type="button" style="margin:-6px 0 6px"><i class="ti ti-history"></i> Buscar no histórico de demandas</button>
+      <div id="ponto-historico-info" style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:6px"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btn-cancelar-ponto" type="button">Cancelar</button>
+      <button class="btn btn-primary" id="btn-salvar-ponto" type="button"><i class="ti ti-device-floppy"></i> Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-ponto-detalhe" class="modal-wrap" style="display:none">
+  <div class="modal modal-lg">
+    <div id="detalhe-ponto-corpo"></div>
+    <div class="modal-actions"><button class="btn" id="btn-fechar-ponto-detalhe" type="button">Fechar</button></div>
+  </div>
+</div>
+
+<div id="modal-limpeza" class="modal-wrap" style="display:none">
+  <div class="modal">
+    <h3><i class="ti ti-check" style="color:var(--green)"></i> Registrar limpeza</h3>
+    <p id="limpeza-ponto-nome" style="font-size:13px;font-weight:600;margin:-6px 0 12px;overflow-wrap:anywhere"></p>
+    <div class="field"><label>Data da limpeza</label><input type="date" id="limpeza-data"></div>
+    <div class="field"><label>Equipe</label><select id="limpeza-equipe"></select></div>
+    <div class="field"><label>Fotos do serviço (opcional, até 2)</label><input type="file" id="limpeza-fotos" accept="image/*" multiple><div id="limpeza-fotos-prev"></div></div>
+    <div class="field"><label>Observação (opcional)</label><textarea id="limpeza-obs" style="min-height:60px"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" id="btn-cancelar-limpeza" type="button">Cancelar</button>
+      <button class="btn btn-primary" id="btn-salvar-limpeza" type="button"><i class="ti ti-check"></i> Registrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-vinculo-ponto" class="modal-wrap" style="display:none">
+  <div class="modal modal-lg">
+    <h3><i class="ti ti-link" style="color:var(--blue)"></i> Foi a limpeza de um ponto de descarte?</h3>
+    <p style="font-size:13px;color:var(--text2);margin:-4px 0 6px">A demanda concluída:</p>
+    <p id="vinculo-demanda" style="font-size:13px;font-weight:600;margin:0 0 10px;overflow-wrap:anywhere"></p>
+    <p id="vinculo-aviso" style="display:none;font-size:12px;color:var(--amber);background:var(--amber-bg);border-radius:var(--radius);padding:8px 10px;margin:0 0 10px">A localização desta demanda é aproximada (só achei a rua). Confira se é mesmo o ponto certo.</p>
+    <div id="vinculo-lista"></div>
+    <div class="modal-actions"><button class="btn" id="btn-fechar-vinculo" type="button">Não, não é de nenhum ponto</button></div>
+  </div>
+</div>
+
 <!-- MODAL SENHA -->
 <div id="modal-senha" class="modal-wrap" style="display:none">
   <div class="modal">
-    <h3><i class="ti ti-lock" style="color:var(--amber)"></i> Acesso restrito – Secretaria</h3>
+    <h3><i class="ti ti-lock" style="color:var(--amber)"></i> Acesso restrito</h3>
     <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Esta área é exclusiva para servidores autorizados.</p>
     <div class="field"><label>Senha de acesso</label><input type="password" id="input-senha" placeholder="••••••••"></div>
     <div class="modal-erro" id="msg-senha-erro"><i class="ti ti-alert-circle"></i> Senha incorreta.</div>
@@ -767,7 +845,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, query, where, orderBy, serverTimestamp, setDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, query, where, orderBy, serverTimestamp, setDoc, getDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ══ FIREBASE ══════════════════════════════════════════
 const app = initializeApp({
@@ -911,6 +989,7 @@ let _demandas=[], _demandasConcluidas=[], _estatisticas=[], _servicos=[];
 let _indicePorRua = new Map();
 const STATUS_ATIVOS = ['pendente','em andamento','revisao'];
 let _charts={}, _mapaInstance=null, _mapaMarkers=[], _mapaRenderToken=0;
+let _destinoSenha='secretaria';
 let secaoAtual='', _execServicoId=null, _tipoServicoSel='bairro';
 
 // ══ FIREBASE LISTENERS ════════════════════════════════
@@ -1383,6 +1462,10 @@ function entrarComo(p){
           <button class="tab" data-sec="gerenciar"><i class="ti ti-settings"></i> Gerenciar</button>
           <button class="tab" data-sec="revisao"><i class="ti ti-map-pin-off"></i> Revisão <span id="badge-revisao" class="tab-badge" style="display:none"></span></button>`;
     sec='nova';
+  } else if(p==='pontos'){
+    titulo='🗑️ Pontos de descarte';
+    html=`<button class="tab active" data-sec="pontos"><i class="ti ti-map-pin"></i> Pontos de descarte</button>`;
+    sec='pontos';
   } else if(p==='fiscal'){
     titulo='📋 Relatório';
     html=`<button class="tab active" data-sec="painel"><i class="ti ti-layout-dashboard"></i> Painel</button>
@@ -1425,6 +1508,7 @@ function voltarPerfil(){
   _mapaRenderToken++; // interrompe qualquer fila de geocodificação do mapa em andamento
   Object.values(_charts).forEach(c=>c.destroy());_charts={};
   if(_dashMapa){try{_dashMapa.remove();}catch(e){}_dashMapa=null;}
+  limparMapaPontos();
   if(_mapaInstance){_mapaInstance.remove();_mapaInstance=null;_mapaMarkers=[];_marcadorUsuario=null;_circuloUsuario=null;}
   $('tela-perfil').style.display='block';
   $('tela-app').style.display='none';
@@ -1432,7 +1516,7 @@ function voltarPerfil(){
 }
 
 function showSection(t){
-  ['nova','gerenciar','revisao','painel','dashboard','historico','equipe','mapa','servicos','localizacao'].forEach(s=>{
+  ['nova','gerenciar','revisao','painel','dashboard','historico','equipe','mapa','servicos','localizacao','pontos'].forEach(s=>{
     const el=$('sec-'+s);if(el)el.classList.remove('active');
   });
   const el=$('sec-'+t);if(el)el.classList.add('active');
@@ -1446,6 +1530,10 @@ function showSection(t){
   if(t==='mapa') renderMapa();
   if(t==='servicos') renderServicos();
   if(t==='localizacao') renderLocalizacao();
+  if(t==='pontos'){
+    montarBarra('barra-pontos','pontos',{busca:true,placeholder:'Buscar ponto por nome ou endereço…'},()=>renderPontos());
+    _pontosFiltro='todos';_pontosAjustar=true;renderPontos();
+  }
 }
 
 // ══ LIGHTBOX ══════════════════════════════════════════
@@ -1835,6 +1923,7 @@ async function confirmarCheck(){
     // abrir o Histórico, ele busca de novo, já incluindo essa demanda nova.
     _demandasConcluidasCompletas=null;
     _promiseConcluidasCompletas=null;
+    oferecerVinculoPonto(original,dataConclusao,foto);
   }catch(e){showMsg('Erro ao salvar.','danger');}
 }
 
@@ -3684,6 +3773,462 @@ async function baixarPDFExecutivo(){
   doc.save(`relatorio_executivo_${anoAtual}_${hoje.replace(/\//g,'-')}.pdf`);
 }
 
+// ══ PONTOS DE DESCARTE ════════════════════════════════
+// Pontos cadastrados à mão, cada um com um intervalo (em dias) para limpeza.
+// Coleções: "pontos_descarte" (o ponto + resumo da última limpeza, para o mapa
+// não precisar ler o histórico) e "pontos_limpezas" (uma linha por limpeza, com fotos).
+// O ouvinte dos pontos só liga na primeira vez que a tela ou o vínculo precisa dele,
+// para não pesar a abertura do app para quem nunca usa isso.
+const colPontos=collection(db,"pontos_descarte");
+const colLimpezas=collection(db,"pontos_limpezas");
+let _pontos=[], _pontosPronto=null;
+let _pontosFiltro='todos', _pontosMapa=null, _pontosCamada=null, _pontoMarcadores=new Map();
+let _tRenderPontos=null, _pontoEditandoId=null, _pontoDetalheId=null, _limpezaPontoId=null;
+const RAIO_VINCULO_M=100, RAIO_VINCULO_RUA_M=250;
+const LIMITES_RP={latMin:-21.45,latMax:-20.95,lngMin:-48.1,lngMax:-47.55};
+
+function distM(lat1,lng1,lat2,lng2){
+  const R=6371000,t=Math.PI/180,dLat=(lat2-lat1)*t,dLng=(lng2-lng1)*t;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*t)*Math.cos(lat2*t)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function dataBRparaTs(dataBR){const p=String(dataBR||'').split('/');if(p.length!==3)return null;return new Date(+p[2],+p[1]-1,+p[0],12,0,0).getTime();}
+function tsParaBR(ts){return new Date(ts).toLocaleDateString('pt-BR');}
+function inputDataParaTs(v){return v?new Date(v+'T12:00:00').getTime():null;}
+function hojeInput(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function foraDeRP(lat,lng){return lat<LIMITES_RP.latMin||lat>LIMITES_RP.latMax||lng<LIMITES_RP.lngMin||lng>LIMITES_RP.lngMax;}
+
+// Situação do ponto: vermelho = atrasado, amarelo = vence em poucos dias, verde = em dia, cinza = sem registro.
+function statusPonto(p,agora){
+  const iv=Math.max(1,parseInt(p.intervaloDias,10)||45);
+  if(!p.ultimaLimpezaTs)return{cls:'nunca',cor:'#8a8780',iv,desde:null,restantes:null,atraso:0,rotulo:'Sem registro de limpeza',marca:'?'};
+  const hoje=agora?new Date(agora):new Date();hoje.setHours(12,0,0,0);
+  const desde=Math.round((hoje.getTime()-p.ultimaLimpezaTs)/86400000);
+  const restantes=iv-desde;
+  const aviso=Math.min(7,Math.max(2,Math.ceil(iv*0.2)));
+  if(restantes<0)return{cls:'atrasado',cor:'#c0392b',iv,desde,restantes,atraso:-restantes,rotulo:`Atrasado há ${-restantes} dia${-restantes!==1?'s':''}`,marca:'+'+(-restantes)};
+  if(restantes<=aviso)return{cls:'aviso',cor:'#d49a00',iv,desde,restantes,atraso:0,rotulo:restantes===0?'Vence hoje':`Vence em ${restantes} dia${restantes!==1?'s':''}`,marca:String(restantes)};
+  return{cls:'ok',cor:'#1a6640',iv,desde,restantes,atraso:0,rotulo:`Em dia (faltam ${restantes} dias)`,marca:String(restantes)};
+}
+const ORDEM_STATUS={atrasado:0,aviso:1,nunca:2,ok:3};
+function ordenarPontos(itens){
+  return itens.sort((a,b)=>{
+    const o=ORDEM_STATUS[a.s.cls]-ORDEM_STATUS[b.s.cls];if(o)return o;
+    if(a.s.cls==='atrasado')return b.s.atraso-a.s.atraso;
+    if(a.s.restantes!=null&&b.s.restantes!=null)return a.s.restantes-b.s.restantes;
+    return String(a.p.nome||'').localeCompare(String(b.p.nome||''),'pt-BR');
+  });
+}
+
+function garantirPontos(){
+  if(_pontosPronto)return _pontosPronto;
+  _pontosPronto=new Promise((res,rej)=>{
+    let primeiro=true;
+    onSnapshot(colPontos,snap=>{
+      _pontos=snap.docs.map(d=>({_id:d.id,...d.data()}));
+      if(primeiro){primeiro=false;res(_pontos);}
+      if(secaoAtual==='pontos'){clearTimeout(_tRenderPontos);_tRenderPontos=setTimeout(renderPontos,250);}
+    },err=>{console.error('[pontos]',err);if(primeiro){primeiro=false;_pontosPronto=null;rej(err);}});
+  });
+  return _pontosPronto;
+}
+
+// ── Tela principal ──
+function pontosFiltrados(){
+  const q=normBusca((_filtros.pontos||{}).q||'');
+  const palavras=q.split(' ').filter(Boolean);
+  let itens=_pontos.map(p=>({p,s:statusPonto(p)}));
+  if(_pontosFiltro==='atrasados')itens=itens.filter(x=>x.s.cls==='atrasado');
+  if(palavras.length)itens=itens.filter(x=>{const t=normBusca((x.p.nome||'')+' '+(x.p.endereco||'')+' '+(x.p.obs||''));return palavras.every(w=>t.includes(w));});
+  return ordenarPontos(itens);
+}
+function cardPontoHtml(x){
+  const{p,s}=x;
+  const ultima=p.ultimaLimpezaTs?`Última limpeza: ${tsParaBR(p.ultimaLimpezaTs)} (há ${s.desde} dia${s.desde!==1?'s':''})`:'Nenhuma limpeza registrada ainda';
+  return`<div class="card" style="border-left:4px solid ${s.cor}">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+      <div style="min-width:0">
+        <div style="font-size:14px;font-weight:600;overflow-wrap:anywhere">${escHtml(p.nome||'Ponto sem nome')}</div>
+        ${p.endereco?`<div style="font-size:12px;color:var(--text2);margin-top:2px;overflow-wrap:anywhere">${escHtml(p.endereco)}</div>`:''}
+      </div>
+      <span style="flex-shrink:0;font-size:11px;font-weight:600;color:#fff;background:${s.cor};border-radius:12px;padding:3px 9px">${escHtml(s.rotulo)}</span>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-top:8px;line-height:1.6">${ultima}<br>Intervalo: a cada ${s.iv} dias · ${p.totalLimpezas||0} limpeza${(p.totalLimpezas||0)!==1?'s':''} registrada${(p.totalLimpezas||0)!==1?'s':''}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn btn-sm btn-primary" data-pa="limpar" data-id="${p._id}"><i class="ti ti-check"></i> Registrar limpeza</button>
+      <button class="btn btn-sm" data-pa="mapa" data-id="${p._id}"><i class="ti ti-map-pin"></i> Ver no mapa</button>
+      <button class="btn btn-sm" data-pa="detalhe" data-id="${p._id}"><i class="ti ti-info-circle"></i> Detalhes</button>
+    </div>
+  </div>`;
+}
+function popupPontoHtml(p,s){
+  const ultima=p.ultimaLimpezaTs?`${tsParaBR(p.ultimaLimpezaTs)} (há ${s.desde} dia${s.desde!==1?'s':''})`:'sem registro';
+  const prox=p.ultimaLimpezaTs?tsParaBR(p.ultimaLimpezaTs+s.iv*86400000):'—';
+  return`<div style="font-family:sans-serif;font-size:12px;min-width:190px;max-width:240px">
+    <strong style="font-size:13px">${escHtml(p.nome||'')}</strong>
+    ${p.endereco?`<div style="color:#555;margin-top:2px">${escHtml(p.endereco)}</div>`:''}
+    <div style="margin:6px 0;padding:4px 8px;border-radius:6px;background:${s.cor};color:#fff;font-weight:600;display:inline-block">${escHtml(s.rotulo)}</div>
+    <div>Última limpeza: ${escHtml(ultima)}</div>
+    <div>Próxima prevista: ${escHtml(prox)}</div>
+    <div>Intervalo: ${s.iv} dias · ${p.totalLimpezas||0} limpeza(s)</div>
+    ${p.ultimaFoto?`<img src="${p.ultimaFoto}" data-pa="detalhe" data-id="${p._id}" style="width:100%;border-radius:6px;margin-top:6px;cursor:pointer" alt="Última limpeza">`:''}
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
+      <button data-pa="limpar" data-id="${p._id}" style="padding:6px 9px;border:none;border-radius:6px;background:#1a1917;color:#fff;font-size:12px;cursor:pointer">Registrar limpeza</button>
+      <button data-pa="detalhe" data-id="${p._id}" style="padding:6px 9px;border:1px solid #ccc;border-radius:6px;background:#fff;font-size:12px;cursor:pointer">Detalhes</button>
+      <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener" style="padding:6px 9px;border:1px solid #ccc;border-radius:6px;background:#fff;font-size:12px;color:#1a1917;text-decoration:none">Como chegar</a>
+    </div>
+  </div>`;
+}
+function atualizarChipsPontos(){
+  document.querySelectorAll('[data-pontos-filtro]').forEach(c=>c.classList.toggle('ativo',c.dataset.pontosFiltro===_pontosFiltro));
+}
+async function renderPontos(){
+  const lista=$('pontos-lista');if(!lista)return;
+  try{await garantirPontos();}
+  catch(e){lista.innerHTML='<div class="sem-dados">Não foi possível carregar os pontos. Verifique a conexão.</div>';return;}
+  if(secaoAtual!=='pontos')return;
+  const todos=_pontos.map(p=>({p,s:statusPonto(p)}));
+  const c={atrasado:0,aviso:0,ok:0,nunca:0};todos.forEach(x=>c[x.s.cls]++);
+  $('pontos-resumo').innerHTML=todos.length
+    ?`<strong>${todos.length}</strong> ponto${todos.length!==1?'s':''} · <span style="color:#c0392b;font-weight:600">${c.atrasado} atrasado${c.atrasado!==1?'s':''}</span> · <span style="color:#a67800;font-weight:600">${c.aviso} vencendo</span> · <span style="color:#1a6640;font-weight:600">${c.ok} em dia</span> · <span style="color:#6b6860">${c.nunca} sem registro</span>`
+    :'Nenhum ponto cadastrado ainda.';
+  atualizarChipsPontos();
+  const itens=pontosFiltrados();
+  lista.innerHTML=itens.length?itens.map(cardPontoHtml).join(''):`<div class="sem-dados">${todos.length?(_pontosFiltro==='atrasados'&&!((_filtros.pontos||{}).q)?'Nenhum ponto atrasado. 👏':'Nenhum ponto encontrado com esse filtro.'):'Toque em "Novo ponto" para cadastrar o primeiro.'}</div>`;
+  await montarMapaPontos(itens);
+}
+async function montarMapaPontos(itens){
+  const box=$('pontos-mapa');if(!box)return;
+  carregarCSS('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+  await carregarScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+  if(secaoAtual!=='pontos')return;
+  let novo=false;
+  if(!_pontosMapa){
+    _pontosMapa=L.map('pontos-mapa').setView([-21.1775,-47.8103],12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(_pontosMapa);
+    _pontosCamada=L.layerGroup().addTo(_pontosMapa);
+    novo=true;
+  }
+  _pontosCamada.clearLayers();_pontoMarcadores=new Map();
+  const comCoord=itens.filter(x=>typeof x.p.lat==='number'&&typeof x.p.lng==='number');
+  // desenha do menos grave para o mais grave: os atrasados ficam por cima
+  comCoord.slice().reverse().forEach(({p,s})=>{
+    const icone=L.divIcon({className:'',iconSize:[32,32],iconAnchor:[16,16],popupAnchor:[0,-14],
+      html:`<div style="width:32px;height:32px;border-radius:50%;background:${s.cor};color:#fff;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font:600 11px sans-serif">${s.marca}</div>`});
+    const m=L.marker([p.lat,p.lng],{icon:icone}).bindPopup(popupPontoHtml(p,s)).addTo(_pontosCamada);
+    _pontoMarcadores.set(p._id,m);
+  });
+  if(novo||_pontosAjustar){
+    if(comCoord.length)_pontosMapa.fitBounds(comCoord.map(x=>[x.p.lat,x.p.lng]),{padding:[30,30],maxZoom:16});
+    _pontosAjustar=false;
+  }
+  setTimeout(()=>_pontosMapa&&_pontosMapa.invalidateSize(),150);
+}
+let _pontosAjustar=false;
+function focarPontoNoMapa(id){
+  const m=_pontoMarcadores.get(id);
+  if(!m||!_pontosMapa){showMsg('Esse ponto não está no mapa com o filtro atual.','danger');return;}
+  $('pontos-mapa').scrollIntoView({behavior:'smooth',block:'start'});
+  _pontosMapa.setView(m.getLatLng(),17);m.openPopup();
+}
+function limparMapaPontos(){
+  if(_pontosMapa){try{_pontosMapa.remove();}catch(e){}_pontosMapa=null;_pontosCamada=null;_pontoMarcadores=new Map();}
+  _pontosFiltro='todos';
+}
+
+// ── Cadastro / edição ──
+let _miniMapa=null,_miniMarcador=null;
+function definirPosicaoPonto(lat,lng,centralizar=true){
+  $('ponto-lat').value=lat;$('ponto-lng').value=lng;
+  if(_miniMapa){
+    if(!_miniMarcador){
+      _miniMarcador=L.marker([lat,lng],{draggable:true}).addTo(_miniMapa);
+      _miniMarcador.on('dragend',()=>{const p=_miniMarcador.getLatLng();definirPosicaoPonto(+p.lat.toFixed(6),+p.lng.toFixed(6),false);});
+    }else _miniMarcador.setLatLng([lat,lng]);
+    if(centralizar)_miniMapa.setView([lat,lng],17);
+  }
+  $('ponto-coord-info').innerHTML=`<i class="ti ti-map-pin"></i> Posição marcada: ${(+lat).toFixed(5)}, ${(+lng).toFixed(5)}`;
+}
+async function abrirModalPonto(id){
+  _pontoEditandoId=id||null;
+  const p=id?_pontos.find(x=>x._id===id):null;
+  $('ponto-titulo-modal').innerHTML=`<i class="ti ti-trash"></i> ${p?'Editar ponto de descarte':'Novo ponto de descarte'}`;
+  $('ponto-nome').value=p?p.nome||'':'';
+  $('ponto-endereco').value=p?p.endereco||'':'';
+  $('ponto-intervalo').value=p?p.intervaloDias||45:45;
+  $('ponto-obs').value=p?p.obs||'':'';
+  $('ponto-coord').value='';
+  $('ponto-lat').value='';$('ponto-lng').value='';
+  $('ponto-coord-info').textContent='Toque no mapa, use o endereço, sua posição ou cole as coordenadas.';
+  $('ponto-ultima').value='';$('ponto-historico-info').innerHTML='';
+  $('ponto-bloco-data').style.display=p?'none':'block';
+  $('btn-salvar-ponto').disabled=false;
+  $('modal-ponto').style.display='flex';
+  carregarCSS('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+  await carregarScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+  if(_miniMapa){try{_miniMapa.remove();}catch(e){}_miniMapa=null;_miniMarcador=null;}
+  _miniMapa=L.map('ponto-minimapa').setView([-21.1775,-47.8103],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(_miniMapa);
+  _miniMapa.on('click',e=>definirPosicaoPonto(+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6),false));
+  if(p&&typeof p.lat==='number')definirPosicaoPonto(p.lat,p.lng);
+  setTimeout(()=>_miniMapa&&_miniMapa.invalidateSize(),200);
+}
+function fecharModalPonto(){
+  fecharModal('modal-ponto');
+  if(_miniMapa){try{_miniMapa.remove();}catch(e){}_miniMapa=null;_miniMarcador=null;}
+}
+async function localizarPontoPeloEndereco(){
+  const end=$('ponto-endereco').value.trim();
+  if(!end){showMsg('Digite o endereço primeiro.','danger');return;}
+  const b=$('btn-ponto-localizar');b.disabled=true;
+  try{
+    const g=await geocodificarEndereco(end);
+    if(g&&typeof g.lat==='number'){definirPosicaoPonto(g.lat,g.lng);
+      if(g.precisao&&g.precisao!=='endereco')$('ponto-coord-info').innerHTML+=` <span style="color:var(--amber)">(só achei a ${g.precisao}; arraste o marcador até o ponto exato)</span>`;
+    }else showMsg('Não achei esse endereço. Toque no mapa ou cole as coordenadas.','danger');
+  }catch(e){showMsg('Falha ao procurar o endereço.','danger');}
+  b.disabled=false;
+}
+function usarGpsPonto(){
+  if(!navigator.geolocation){showMsg('Este aparelho não permite usar a posição.','danger');return;}
+  navigator.geolocation.getCurrentPosition(
+    pos=>definirPosicaoPonto(+pos.coords.latitude.toFixed(6),+pos.coords.longitude.toFixed(6)),
+    ()=>showMsg('Não consegui pegar sua posição. Permita a localização no navegador.','danger'),
+    {enableHighAccuracy:true,timeout:15000});
+}
+function colarCoordPonto(){
+  const c=lerCoordenadas($('ponto-coord').value);
+  if(!c){showMsg('Não entendi. Cole algo como -21.1775, -47.8103 ou um link do Google Maps.','danger');return;}
+  if(foraDeRP(c.lat,c.lng)){showMsg('Essa coordenada está fora de Ribeirão Preto. Confira.','danger');return;}
+  definirPosicaoPonto(c.lat,c.lng);
+}
+// Última limpeza do histórico: demandas concluídas a até 100 m, com localização precisa.
+async function buscarHistoricoPonto(){
+  const lat=parseFloat($('ponto-lat').value),lng=parseFloat($('ponto-lng').value);
+  const info=$('ponto-historico-info');
+  if(isNaN(lat)||isNaN(lng)){info.textContent='Marque a posição do ponto primeiro.';return;}
+  info.textContent='Procurando no histórico…';
+  try{await carregarArquivo();}catch(e){}
+  const achadas=dadosDetalhados().filter(d=>typeof d.lat==='number'&&typeof d.lng==='number'&&(d.precisaoCoord==='endereco'||d.precisaoCoord==='manual')&&d.dataConclusao&&distM(lat,lng,d.lat,d.lng)<=RAIO_VINCULO_M)
+    .map(d=>({d,ts:dataBRparaTs(d.dataConclusao),m:Math.round(distM(lat,lng,d.lat,d.lng))})).filter(x=>x.ts).sort((a,b)=>b.ts-a.ts);
+  if(!achadas.length){info.textContent='Nenhuma demanda concluída a até 100 m deste ponto.';return;}
+  const dt=new Date(achadas[0].ts);
+  $('ponto-ultima').value=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+  info.innerHTML=`Achei ${achadas.length} demanda${achadas.length!==1?'s':''} concluída${achadas.length!==1?'s':''} a até 100 m. Usei a mais recente — confira se foi mesmo limpeza deste ponto:<br>`
+    +achadas.slice(0,3).map(x=>`• ${escHtml(x.d.dataConclusao)} · ${escHtml(x.d.endereco||'')} (${x.m} m)`).join('<br>');
+}
+async function salvarPonto(){
+  const nome=$('ponto-nome').value.trim();
+  const lat=parseFloat($('ponto-lat').value),lng=parseFloat($('ponto-lng').value);
+  const intervaloDias=parseInt($('ponto-intervalo').value,10);
+  if(!nome){showMsg('Dê um nome ao ponto.','danger');return;}
+  if(isNaN(lat)||isNaN(lng)){showMsg('Marque a posição do ponto no mapa.','danger');return;}
+  if(!(intervaloDias>=1&&intervaloDias<=730)){showMsg('Informe o intervalo em dias (de 1 a 730).','danger');return;}
+  const dados={nome,endereco:$('ponto-endereco').value.trim()||null,lat,lng,intervaloDias,obs:$('ponto-obs').value.trim()||null};
+  const b=$('btn-salvar-ponto');b.disabled=true;
+  try{
+    if(_pontoEditandoId){
+      await updateDoc(doc(db,"pontos_descarte",_pontoEditandoId),dados);
+    }else{
+      const ref=doc(colPontos);
+      const lote=writeBatch(db);
+      const tsUlt=inputDataParaTs($('ponto-ultima').value);
+      lote.set(ref,{...dados,ultimaLimpezaTs:tsUlt||null,ultimaFoto:null,ultimaEquipe:null,totalLimpezas:tsUlt?1:0,criadoEm:serverTimestamp()});
+      if(tsUlt)lote.set(doc(colLimpezas),{pontoId:ref.id,dataTs:tsUlt,dataBR:tsParaBR(tsUlt),equipe:null,obs:'Informada no cadastro do ponto.',fotos:[],origem:'cadastro',criadoEm:serverTimestamp()});
+      await lote.commit();
+    }
+    fecharModalPonto();showMsg('Ponto salvo!');
+    _pontosAjustar=true;
+  }catch(e){console.error(e);showMsg('Erro ao salvar o ponto.','danger');}
+  b.disabled=false;
+}
+
+// ── Registrar limpeza ──
+function abrirModalLimpeza(pontoId){
+  const p=_pontos.find(x=>x._id===pontoId);if(!p)return;
+  _limpezaPontoId=pontoId;
+  $('limpeza-ponto-nome').textContent=p.nome||'';
+  $('limpeza-data').value=hojeInput();
+  $('limpeza-obs').value='';
+  $('limpeza-fotos').value='';$('limpeza-fotos-prev').innerHTML='';
+  const sel=$('limpeza-equipe');
+  sel.innerHTML='<option value="">— selecione —</option>'+[...EQUIPES,'SUMA'].map(e=>`<option value="${escHtml(e)}">${escHtml(e)}</option>`).join('');
+  $('btn-salvar-limpeza').disabled=false;
+  $('modal-limpeza').style.display='flex';
+}
+async function previewFotosLimpeza(){
+  const files=[...($('limpeza-fotos').files||[])].slice(0,2);
+  $('limpeza-fotos-prev').innerHTML='';
+  for(const f of files){
+    const url=await new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result);fr.readAsDataURL(f);});
+    const img=document.createElement('img');img.src=url;img.className='photo-preview';img.style.cssText='display:block;margin-top:6px;max-height:140px';
+    $('limpeza-fotos-prev').appendChild(img);
+  }
+}
+// Grava a limpeza e atualiza o resumo do ponto numa única operação.
+async function gravarLimpeza(p,{dataTs,equipe,obs,fotos,origem,demandaId,demandaEndereco,idFixo}){
+  const ref=idFixo?doc(db,"pontos_limpezas",idFixo):doc(colLimpezas);
+  const lote=writeBatch(db);
+  lote.set(ref,{pontoId:p._id,dataTs,dataBR:tsParaBR(dataTs),equipe:equipe||null,obs:obs||null,fotos:fotos||[],origem,demandaId:demandaId||null,demandaEndereco:demandaEndereco||null,criadoEm:serverTimestamp()});
+  const upd={totalLimpezas:(p.totalLimpezas||0)+1};
+  if(!p.ultimaLimpezaTs||dataTs>=p.ultimaLimpezaTs){
+    upd.ultimaLimpezaTs=dataTs;upd.ultimaEquipe=equipe||null;
+    if(fotos&&fotos[0])upd.ultimaFoto=await comprimirImagem(fotos[0],240,0.6);
+    else if(!p.ultimaLimpezaTs||dataTs>p.ultimaLimpezaTs)upd.ultimaFoto=null;
+  }
+  lote.update(doc(db,"pontos_descarte",p._id),upd);
+  await lote.commit();
+}
+async function salvarLimpeza(){
+  const p=_pontos.find(x=>x._id===_limpezaPontoId);if(!p)return;
+  const dataTs=inputDataParaTs($('limpeza-data').value);
+  if(!dataTs){showMsg('Informe a data da limpeza.','danger');return;}
+  if(dataTs>Date.now()+86400000){showMsg('A data da limpeza não pode ser no futuro.','danger');return;}
+  const b=$('btn-salvar-limpeza');b.disabled=true;
+  try{
+    const fotos=[];
+    for(const img of $('limpeza-fotos-prev').querySelectorAll('img').values())fotos.push(await comprimirImagem(img.src,640,0.7));
+    await gravarLimpeza(p,{dataTs,equipe:$('limpeza-equipe').value,obs:$('limpeza-obs').value.trim(),fotos,origem:'manual'});
+    fecharModal('modal-limpeza');showMsg('Limpeza registrada!');
+    if($('modal-ponto-detalhe').style.display==='flex')abrirDetalhePonto(p._id);
+  }catch(e){console.error(e);showMsg('Erro ao registrar a limpeza.','danger');b.disabled=false;}
+}
+
+// ── Detalhes e histórico ──
+async function abrirDetalhePonto(id){
+  const p=_pontos.find(x=>x._id===id);if(!p)return;
+  _pontoDetalheId=id;
+  const s=statusPonto(p);
+  $('detalhe-ponto-corpo').innerHTML=`
+    <div style="font-size:16px;font-weight:600;overflow-wrap:anywhere">${escHtml(p.nome||'')}</div>
+    ${p.endereco?`<div style="font-size:13px;color:var(--text2);margin-top:2px;overflow-wrap:anywhere">${escHtml(p.endereco)}</div>`:''}
+    <div style="margin:10px 0"><span style="font-size:12px;font-weight:600;color:#fff;background:${s.cor};border-radius:12px;padding:4px 10px">${escHtml(s.rotulo)}</span></div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.7">Intervalo: a cada ${s.iv} dias<br>${p.ultimaLimpezaTs?`Última limpeza: ${tsParaBR(p.ultimaLimpezaTs)}${p.ultimaEquipe?' · '+escHtml(p.ultimaEquipe):''}<br>Próxima prevista: ${tsParaBR(p.ultimaLimpezaTs+s.iv*86400000)}`:'Nenhuma limpeza registrada'}${p.obs?`<br>Obs.: ${escHtml(p.obs)}`:''}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0">
+      <button class="btn btn-sm btn-primary" data-pa="limpar" data-id="${p._id}"><i class="ti ti-check"></i> Registrar limpeza</button>
+      <a class="btn btn-sm" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener"><i class="ti ti-route"></i> Como chegar</a>
+      <button class="btn btn-sm" data-pa="editar" data-id="${p._id}"><i class="ti ti-edit"></i> Editar</button>
+      <button class="btn btn-sm" data-pa="excluir" data-id="${p._id}" style="color:var(--red);border-color:var(--red-border)"><i class="ti ti-trash"></i> Excluir</button>
+    </div>
+    <div style="font-size:12px;font-weight:600;color:var(--text3);margin-bottom:6px">HISTÓRICO DE LIMPEZAS</div>
+    <div id="detalhe-ponto-hist"><div class="sem-dados" style="padding:14px">Carregando…</div></div>`;
+  $('modal-ponto-detalhe').style.display='flex';
+  const hist=$('detalhe-ponto-hist');
+  try{
+    const snap=await getDocs(query(colLimpezas,where("pontoId","==",id)));
+    if(_pontoDetalheId!==id)return;
+    const vs=snap.docs.map(d=>({_id:d.id,...d.data()})).sort((a,b)=>b.dataTs-a.dataTs);
+    hist.innerHTML=vs.length?vs.map(v=>`<div style="border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:8px;font-size:13px">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+        <strong>${escHtml(v.dataBR||'')}</strong>
+        <button class="btn btn-sm" data-pa="excluir-limpeza" data-id="${v._id}" style="padding:3px 8px;color:var(--red)" aria-label="Excluir esta limpeza"><i class="ti ti-x"></i></button>
+      </div>
+      <div style="color:var(--text2);font-size:12px;margin-top:2px">${escHtml(v.equipe||'equipe não informada')} · ${v.origem==='demanda'?'vinculada à demanda'+(v.demandaEndereco?' ('+escHtml(v.demandaEndereco)+')':''):v.origem==='cadastro'?'informada no cadastro':'registrada manualmente'}</div>
+      ${v.obs?`<div style="margin-top:4px">${escHtml(v.obs)}</div>`:''}
+      ${(v.fotos||[]).length?`<div style="display:flex;gap:6px;margin-top:6px">${v.fotos.map(f=>`<img src="${f}" data-pa="foto" style="height:80px;border-radius:6px;cursor:pointer" alt="Foto da limpeza">`).join('')}</div>`:''}
+    </div>`).join(''):'<div class="sem-dados" style="padding:14px">Nenhuma limpeza registrada.</div>';
+  }catch(e){console.error(e);hist.innerHTML='<div class="sem-dados" style="padding:14px">Não foi possível carregar o histórico.</div>';}
+}
+// Refaz o resumo do ponto a partir das limpezas que restam (usado ao excluir uma limpeza).
+async function recalcularPonto(id){
+  const snap=await getDocs(query(colLimpezas,where("pontoId","==",id)));
+  const vs=snap.docs.map(d=>d.data()).sort((a,b)=>b.dataTs-a.dataTs);
+  const ult=vs[0];
+  const upd={totalLimpezas:vs.length,ultimaLimpezaTs:ult?ult.dataTs:null,ultimaEquipe:ult?ult.equipe||null:null,ultimaFoto:null};
+  if(ult&&ult.fotos&&ult.fotos[0])upd.ultimaFoto=await comprimirImagem(ult.fotos[0],240,0.6);
+  await updateDoc(doc(db,"pontos_descarte",id),upd);
+}
+async function excluirLimpeza(vid){
+  if(!confirm('Excluir esta limpeza do histórico?'))return;
+  try{
+    await deleteDoc(doc(db,"pontos_limpezas",vid));
+    await recalcularPonto(_pontoDetalheId);
+    showMsg('Limpeza excluída.');abrirDetalhePonto(_pontoDetalheId);
+  }catch(e){console.error(e);showMsg('Erro ao excluir.','danger');}
+}
+async function excluirPonto(id){
+  const p=_pontos.find(x=>x._id===id);if(!p)return;
+  if(!confirm(`Excluir o ponto "${p.nome}" e todo o histórico de limpezas dele? Isso não pode ser desfeito.`))return;
+  try{
+    const snap=await getDocs(query(colLimpezas,where("pontoId","==",id)));
+    for(let i=0;i<snap.docs.length;i+=400){
+      const lote=writeBatch(db);snap.docs.slice(i,i+400).forEach(d=>lote.delete(d.ref));await lote.commit();
+    }
+    await deleteDoc(doc(db,"pontos_descarte",id));
+    fecharModal('modal-ponto-detalhe');_pontoDetalheId=null;showMsg('Ponto excluído.');
+  }catch(e){console.error(e);showMsg('Erro ao excluir o ponto.','danger');}
+}
+
+// ── Vínculo ao concluir uma demanda ──
+// Depois que a demanda é concluída, procura pontos de descarte por perto e pergunta
+// se foi a limpeza de algum deles. Nunca vincula sozinho.
+async function oferecerVinculoPonto(demanda,dataConclusao,foto){
+  try{
+    if(!demanda||typeof demanda.lat!=='number'||typeof demanda.lng!=='number')return;
+    const prec=demanda.precisaoCoord;
+    const raio=(prec==='endereco'||prec==='manual')?RAIO_VINCULO_M:prec==='rua'?RAIO_VINCULO_RUA_M:0;
+    if(!raio)return;
+    await garantirPontos();
+    const perto=_pontos.filter(p=>typeof p.lat==='number'&&typeof p.lng==='number')
+      .map(p=>({p,m:Math.round(distM(demanda.lat,demanda.lng,p.lat,p.lng))})).filter(x=>x.m<=raio).sort((a,b)=>a.m-b.m).slice(0,4);
+    if(!perto.length)return;
+    const dataTs=dataBRparaTs(dataConclusao);if(!dataTs)return;
+    _vinculoCtx={demanda,dataTs,foto,perto,aprox:prec==='rua'};
+    $('vinculo-demanda').textContent=demanda.endereco||'';
+    $('vinculo-aviso').style.display=_vinculoCtx.aprox?'block':'none';
+    $('vinculo-lista').innerHTML=perto.map((x,i)=>`<div style="border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:8px">
+      <div style="font-size:13px;font-weight:600;overflow-wrap:anywhere">${escHtml(x.p.nome||'')}</div>
+      <div style="font-size:12px;color:var(--text2);margin:2px 0 8px">a cerca de ${x.m} m${x.p.endereco?' · '+escHtml(x.p.endereco):''}</div>
+      <button class="btn btn-sm btn-primary" data-vinc="${i}"><i class="ti ti-link"></i> Sim, foi a limpeza deste ponto</button>
+    </div>`).join('');
+    $('modal-vinculo-ponto').style.display='flex';
+  }catch(e){console.warn('[pontos] vínculo não oferecido',e);}
+}
+let _vinculoCtx=null;
+async function confirmarVinculo(i){
+  const c=_vinculoCtx;if(!c)return;
+  const x=c.perto[i];if(!x)return;
+  const botoes=$('vinculo-lista').querySelectorAll('button');botoes.forEach(b=>b.disabled=true);
+  try{
+    const idVis='dem_'+c.demanda._id;
+    const ja=await getDoc(doc(db,"pontos_limpezas",idVis));
+    if(ja.exists()){showMsg('Essa demanda já está vinculada a um ponto.','danger');fecharModal('modal-vinculo-ponto');return;}
+    const fotos=c.foto?[await comprimirImagem(c.foto,640,0.7)]:[];
+    await gravarLimpeza(x.p,{dataTs:c.dataTs,equipe:c.demanda.equipe,obs:null,fotos,origem:'demanda',demandaId:c.demanda._id,demandaEndereco:c.demanda.endereco||null,idFixo:idVis});
+    fecharModal('modal-vinculo-ponto');showMsg(`Limpeza registrada no ponto "${x.p.nome}".`);
+  }catch(e){console.error(e);showMsg('Erro ao vincular.','danger');botoes.forEach(b=>b.disabled=false);}
+}
+
+// ── Ações dos botões (vale para cards, popups e modais) ──
+document.addEventListener('click',e=>{
+  const v=e.target.closest('[data-vinc]');
+  if(v){confirmarVinculo(+v.dataset.vinc);return;}
+  const a=e.target.closest('[data-pa]');if(!a)return;
+  const id=a.dataset.id,acao=a.dataset.pa;
+  if(acao==='limpar')abrirModalLimpeza(id);
+  else if(acao==='detalhe')abrirDetalhePonto(id);
+  else if(acao==='mapa')focarPontoNoMapa(id);
+  else if(acao==='editar'){fecharModal('modal-ponto-detalhe');abrirModalPonto(id);}
+  else if(acao==='excluir')excluirPonto(id);
+  else if(acao==='excluir-limpeza')excluirLimpeza(id);
+  else if(acao==='foto')abrirLightbox(a.src);
+});
+function iniciarPontos(){
+  $('btn-novo-ponto').addEventListener('click',()=>abrirModalPonto(null));
+  document.querySelectorAll('[data-pontos-filtro]').forEach(c=>c.addEventListener('click',()=>{_pontosFiltro=c.dataset.pontosFiltro;_pontosAjustar=true;renderPontos();}));
+  $('btn-cancelar-ponto').addEventListener('click',fecharModalPonto);
+  $('btn-salvar-ponto').addEventListener('click',salvarPonto);
+  $('btn-ponto-localizar').addEventListener('click',localizarPontoPeloEndereco);
+  $('btn-ponto-gps').addEventListener('click',usarGpsPonto);
+  $('btn-ponto-colar').addEventListener('click',colarCoordPonto);
+  $('btn-ponto-historico').addEventListener('click',buscarHistoricoPonto);
+  $('btn-cancelar-limpeza').addEventListener('click',()=>fecharModal('modal-limpeza'));
+  $('btn-salvar-limpeza').addEventListener('click',salvarLimpeza);
+  $('limpeza-fotos').addEventListener('change',previewFotosLimpeza);
+  $('btn-fechar-ponto-detalhe').addEventListener('click',()=>{fecharModal('modal-ponto-detalhe');_pontoDetalheId=null;});
+  $('btn-fechar-vinculo').addEventListener('click',()=>{fecharModal('modal-vinculo-ponto');_vinculoCtx=null;});
+}
+
 // ══ EVENT LISTENERS ═══════════════════════════════════
 document.addEventListener('DOMContentLoaded', ()=>{
   $('brasao-header-img').src = BRASAO_BASE64;
@@ -3691,9 +4236,16 @@ document.addEventListener('DOMContentLoaded', ()=>{
   setInterval(carregarClima, 30*60*1000);
   // Perfil
   $('btn-secretaria').addEventListener('click',()=>{
+    _destinoSenha='secretaria';
     $('input-senha').value='';$('msg-senha-erro').style.display='none';$('modal-senha').style.display='flex';
     setTimeout(()=>$('input-senha').focus(),150);
   });
+  $('btn-pontos').addEventListener('click',()=>{
+    _destinoSenha='pontos';
+    $('input-senha').value='';$('msg-senha-erro').style.display='none';$('modal-senha').style.display='flex';
+    setTimeout(()=>$('input-senha').focus(),150);
+  });
+  iniciarPontos();
   $('btn-fiscal').addEventListener('click',()=>entrarComo('fiscal'));
   document.querySelectorAll('.equipe-btn').forEach(btn=>{
     btn.addEventListener('click',()=>entrarComo('equipe'+btn.dataset.equipe));
@@ -3712,7 +4264,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // Senha
   $('btn-cancelar-senha').addEventListener('click',()=>fecharModal('modal-senha'));
   $('btn-confirmar-senha').addEventListener('click',()=>{
-    if($('input-senha').value===SENHA){fecharModal('modal-senha');entrarComo('secretaria');}
+    if($('input-senha').value===SENHA){fecharModal('modal-senha');entrarComo(_destinoSenha);}
     else{$('msg-senha-erro').style.display='flex';$('input-senha').value='';$('input-senha').focus();}
   });
   $('input-senha').addEventListener('keydown',e=>{if(e.key==='Enter')$('btn-confirmar-senha').click();});
