@@ -1181,7 +1181,9 @@ function renderAtual(){
 // Redesenha SÓ as telas cujo conteúdo depende das demandas concluídas (o pacote
 // pesado). Rodada quando esse pacote termina de baixar, em segundo plano — as
 // telas que só usam demandas ativas já apareceram antes e não são tocadas aqui.
+let _tDashLive=null;
 function renderDependentesDeConcluidas(){
+  if(secaoAtual==='dashboard'){clearTimeout(_tDashLive);_tDashLive=setTimeout(()=>{if(secaoAtual==='dashboard')renderDashboard();},400);}
   if(secaoAtual==='painel') renderPainel();
   if(secaoAtual==='historico') renderHistorico();
   if(secaoAtual==='localizacao') renderLocalizacao();
@@ -2469,6 +2471,30 @@ async function renderHistorico(){
 }
 
 // ══ DASHBOARD ═════════════════════════════════════════
+// ══ HISTÓRICO MENSAL (Dashboard) ═══════════════════════
+// Conta as concluídas de CADA mês direto das demandas (pelo mês da conclusão), somando
+// as estatísticas que o "apagar mês" guarda. Assim o número aparece sem precisar apagar
+// nada e o mês atual sobe sozinho a cada conclusão.
+function historicoMensal(){
+  const mapa=new Map();
+  const get=m=>{if(!mapa.has(m))mapa.set(m,{mesISO:m,vivas:0,stat:0});return mapa.get(m);};
+  _demandasConcluidas.forEach(d=>{
+    if(d.status&&d.status!=='concluído')return;
+    const m=parseMes(d.dataConclusao||d.data);if(m)get(m).vivas++;
+  });
+  _estatisticas.forEach(e=>{const m=e._id||e.mesISO;if(m)get(m).stat=e.total||0;});
+  return [...mapa.values()].map(r=>({mesISO:r.mesISO,total:r.vivas+r.stat}))
+    .filter(r=>r.total>0).sort((a,b)=>b.mesISO.localeCompare(a.mesISO));
+}
+function historicoMensalHtml(){
+  const atual=parseMes(new Date().toLocaleDateString('pt-BR'));
+  const linhas=historicoMensal().map(r=>{
+    const tag=r.mesISO===atual?' <small style="font-weight:400;color:var(--text3,#888)">· em andamento</small>':'';
+    return `<div class="mes-row"><span class="mes-row-nome">${nomeMes(r.mesISO)}${tag}</span><span class="mes-row-num">${r.total} concluída${r.total!==1?'s':''}</span></div>`;
+  });
+  return linhas.join('')||'<div class="sem-dados">Nenhuma demanda concluída ainda.</div>';
+}
+
 async function renderDashboard(){
   const sel=$('sel-mes-dash');if(!sel)return;
   await carregarScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js');
@@ -2559,8 +2585,8 @@ async function renderDashboard(){
       </div>
       ${insHtml}
       ${bairroHtml}
-      <div class="dash-card"><h4><i class="ti ti-history"></i> Histórico de meses anteriores</h4>
-        <div class="historico-meses">${_estatisticas.slice().sort((a,b)=>b.mesISO?.localeCompare(a.mesISO)).map(m=>`<div class="mes-row"><span class="mes-row-nome">${m.nomeMes||m.mesISO}</span><span class="mes-row-num">${m.total||0} concluídas</span></div>`).join('')||'<div class="sem-dados">Nenhum mês anterior salvo ainda.</div>'}</div>
+      <div class="dash-card"><h4><i class="ti ti-history"></i> Concluídas mês a mês</h4>
+        <div class="historico-meses">${historicoMensalHtml()}</div>
       </div>`;
     ['chart-equipe','chart-zona','chart-abertas'].forEach(id=>{if(_charts[id]){_charts[id].destroy();delete _charts[id];}});
     _charts['chart-equipe']=new Chart($('chart-equipe'),{type:'bar',data:{labels:eqLabels,datasets:[{data:porEquipe,backgroundColor:cores,borderRadius:6}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}},responsive:true}});
@@ -2592,8 +2618,8 @@ async function renderDashboard(){
     </div>
     ${insHtml}
     ${bairroHtml}
-    <div class="dash-card"><h4><i class="ti ti-history"></i> Histórico de meses anteriores</h4>
-      <div class="historico-meses">${_estatisticas.slice().sort((a,b)=>b.mesISO?.localeCompare(a.mesISO)).map(m=>`<div class="mes-row"><span class="mes-row-nome">${m.nomeMes||m.mesISO}</span><span class="mes-row-num">${m.total||0} concluídas</span></div>`).join('')||'<div class="sem-dados">Nenhum mês anterior salvo ainda.</div>'}</div>
+    <div class="dash-card"><h4><i class="ti ti-history"></i> Concluídas mês a mês</h4>
+      <div class="historico-meses">${historicoMensalHtml()}</div>
     </div>`;
   ['chart-equipe','chart-zona','chart-abertas'].forEach(id=>{if(_charts[id]){_charts[id].destroy();delete _charts[id];}});
   _charts['chart-equipe']=new Chart($('chart-equipe'),{type:'bar',data:{labels:eqLabels,datasets:[{data:porEquipeTodos,backgroundColor:cores,borderRadius:6}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}},responsive:true}});
