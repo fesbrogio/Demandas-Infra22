@@ -471,7 +471,7 @@
     <div class="field"><label>Limpar a cada (dias)</label><input type="number" id="ponto-intervalo" min="1" max="730" value="45" inputmode="numeric"></div>
     <div class="field"><label>Observações (opcional)</label><textarea id="ponto-obs" style="min-height:60px" placeholder="Ex: Acesso pelo portão lateral; precisa de caminhão."></textarea></div>
     <div id="ponto-bloco-data">
-      <div class="field"><label>Última limpeza (opcional)</label><input type="date" id="ponto-ultima"></div>
+      <div class="field"><label id="ponto-ultima-rotulo">Última limpeza (opcional)</label><input type="date" id="ponto-ultima"></div>
       <button class="btn btn-sm" id="btn-ponto-historico" type="button" style="margin:-6px 0 6px"><i class="ti ti-history"></i> Buscar no histórico de demandas</button>
       <div id="ponto-historico-info" style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:6px"></div>
     </div>
@@ -3970,7 +3970,8 @@ async function abrirModalPonto(id){
   $('ponto-lat').value='';$('ponto-lng').value='';
   $('ponto-coord-info').textContent='Toque no mapa, use o endereço, sua posição ou cole as coordenadas.';
   $('ponto-ultima').value='';$('ponto-historico-info').innerHTML='';
-  $('ponto-bloco-data').style.display=p?'none':'block';
+  $('ponto-bloco-data').style.display='block';
+  $('ponto-ultima-rotulo').textContent=p?'Registrar uma limpeza já feita (opcional)':'Última limpeza (opcional)';
   $('btn-salvar-ponto').disabled=false;
   $('modal-ponto').style.display='flex';
   carregarCSS('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
@@ -4061,7 +4062,12 @@ async function salvarPonto(){
   try{
     let gravacao;
     if(_pontoEditandoId){
-      gravacao=updateDoc(doc(db,"pontos_descarte",_pontoEditandoId),dados);
+      const pAtual=_pontos.find(x=>x._id===_pontoEditandoId);
+      const tsEd=inputDataParaTs($('ponto-ultima').value);
+      gravacao=updateDoc(doc(db,"pontos_descarte",_pontoEditandoId),dados).then(()=>{
+        // Data preenchida ao editar: registra como uma limpeza no histórico do ponto.
+        if(tsEd&&pAtual)return gravarLimpeza(pAtual,{dataTs:tsEd,equipe:null,obs:'Informada ao editar o ponto.',fotos:[],origem:'cadastro'});
+      });
     }else{
       const ref=doc(colPontos);
       const lote=writeBatch(db);
