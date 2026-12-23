@@ -4018,13 +4018,24 @@ async function buscarHistoricoPonto(){
   if(isNaN(lat)||isNaN(lng)){info.textContent='Marque a posição do ponto primeiro.';return;}
   info.textContent='Procurando no histórico…';
   try{await carregarArquivo();}catch(e){}
-  const achadas=dadosDetalhados().filter(d=>typeof d.lat==='number'&&typeof d.lng==='number'&&(d.precisaoCoord==='endereco'||d.precisaoCoord==='manual')&&d.dataConclusao&&distM(lat,lng,d.lat,d.lng)<=RAIO_VINCULO_M)
-    .map(d=>({d,ts:dataBRparaTs(d.dataConclusao),m:Math.round(distM(lat,lng,d.lat,d.lng))})).filter(x=>x.ts).sort((a,b)=>b.ts-a.ts);
-  if(!achadas.length){info.textContent='Nenhuma demanda concluída a até 100 m deste ponto.';return;}
+  const todas=dadosDetalhados().filter(d=>d.dataConclusao);
+  const comCoord=todas.filter(d=>typeof d.lat==='number'&&typeof d.lng==='number');
+  const semCoord=todas.length-comCoord.length;
+  const med=comCoord.map(d=>({d,ts:dataBRparaTs(d.dataConclusao),m:Math.round(distM(lat,lng,d.lat,d.lng)),precisa:d.precisaoCoord==='endereco'||d.precisaoCoord==='manual',rua:d.precisaoCoord==='rua'})).filter(x=>x.ts);
+  // Preciso (achou o número da casa): até 100 m. Aproximado (só achou a rua): até 250 m, marcado como tal.
+  const achadas=med.filter(x=>(x.precisa&&x.m<=RAIO_VINCULO_M)||(x.rua&&x.m<=RAIO_VINCULO_RUA_M)).sort((a,b)=>b.ts-a.ts);
+  if(!achadas.length){
+    const prox=med.slice().sort((a,b)=>a.m-b.m)[0];
+    info.innerHTML='Nenhuma demanda concluída perto deste ponto (100 m com endereço exato, 250 m com localização só da rua).'
+      +(prox?`<br>A mais próxima está a ${prox.m} m: ${escHtml(prox.d.endereco||'')} (${escHtml(prox.d.dataConclusao)}, localização ${prox.precisa?'exata':prox.rua?'só da rua':'só do bairro'}).`:'')
+      +(semCoord?`<br>${semCoord} demanda${semCoord!==1?'s':''} concluída${semCoord!==1?'s':''} não ${semCoord!==1?'têm':'tem'} localização no mapa e não ${semCoord!==1?'entram':'entra'} nessa busca.`:'')
+      +'<br>Se você sabe a data, preencha o campo acima à mão.';
+    return;
+  }
   const dt=new Date(achadas[0].ts);
   $('ponto-ultima').value=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
-  info.innerHTML=`Achei ${achadas.length} demanda${achadas.length!==1?'s':''} concluída${achadas.length!==1?'s':''} a até 100 m. Usei a mais recente — confira se foi mesmo limpeza deste ponto:<br>`
-    +achadas.slice(0,3).map(x=>`• ${escHtml(x.d.dataConclusao)} · ${escHtml(x.d.endereco||'')} (${x.m} m)`).join('<br>');
+  info.innerHTML=`Achei ${achadas.length} demanda${achadas.length!==1?'s':''} concluída${achadas.length!==1?'s':''} por perto. Usei a data da mais recente — confira se foi mesmo limpeza deste ponto:<br>`
+    +achadas.slice(0,4).map(x=>`• ${escHtml(x.d.dataConclusao)} · ${escHtml(x.d.endereco||'')} (${x.m} m${x.precisa?'':', localização aproximada'})`).join('<br>');
 }
 async function salvarPonto(){
   const nome=$('ponto-nome').value.trim();
