@@ -1278,7 +1278,16 @@ function $(id){return document.getElementById(id)}
 function mapsUrl(e){return'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e+', Ribeirão Preto, SP')}
 function cardMaps(e){return`<a href="${mapsUrl(e)}" target="_blank" class="maps-link"><i class="ti ti-map-pin"></i>${e}<i class="ti ti-external-link" style="font-size:11px;flex-shrink:0"></i></a>`}
 function badgeHtml(s){const c=s==='pendente'?'badge-pending':s==='em andamento'?'badge-doing':s==='revisao'?'badge-revisao':'badge-done';const l=s==='revisao'?'⚠️ revisão':s;return`<span class="badge ${c}">${l}</span>`}
-function showMsg(txt,tipo='success'){const el=$('msg-global');el.innerHTML=`<i class="ti ti-${tipo==='success'?'circle-check':'alert-circle'}"></i> ${txt}`;el.className='msg msg-'+tipo;el.style.display='flex';setTimeout(()=>el.style.display='none',3500)}
+let _tMsg=null;
+function showMsg(txt,tipo='success'){
+  const el=$('msg-global');
+  // O aviso fica dentro da tela do app, ATRÁS das janelas (modais). Com uma janela aberta,
+  // ele vira uma faixa fixa no topo, por cima de tudo — senão o erro some e "não acontece nada".
+  const sobModal=[...document.querySelectorAll('.modal-wrap')].some(m=>m.style.display==='flex');
+  el.innerHTML=`<i class="ti ti-${tipo==='success'?'circle-check':'alert-circle'}"></i> ${txt}`;el.className='msg msg-'+tipo;
+  el.style.cssText=sobModal?'display:flex;position:fixed;top:10px;left:10px;right:10px;z-index:500;margin:0;box-shadow:0 4px 18px rgba(0,0,0,.28)':'display:flex';
+  clearTimeout(_tMsg);_tMsg=setTimeout(()=>{el.style.display='none';},sobModal?6000:3500);
+}
 function realtimeBadge(){return`<div class="realtime-badge"><span class="realtime-dot"></span> Atualização em tempo real</div>`}
 function horasAbertas(d){if(!d.criadoEm)return 0;const ts=d.criadoEm.seconds?d.criadoEm.seconds*1000:Date.now();return(Date.now()-ts)/3600000}
 function labelTempo(h){return h<24?`${Math.floor(h)}h aberta`:`${Math.floor(h/24)}d aberta`}
@@ -4019,28 +4028,48 @@ async function buscarHistoricoPonto(){
 }
 async function salvarPonto(){
   const nome=$('ponto-nome').value.trim();
-  const lat=parseFloat($('ponto-lat').value),lng=parseFloat($('ponto-lng').value);
+  const b=$('btn-salvar-ponto');
+  if(!nome){showMsg('Dê um nome ao ponto.','danger');$('ponto-nome').focus();return;}
+  let lat=parseFloat($('ponto-lat').value),lng=parseFloat($('ponto-lng').value);
+  if(isNaN(lat)||isNaN(lng)){
+    // Faltou marcar a posição. Se o endereço está preenchido, tenta localizar por ele
+    // e deixa o fiscal conferir no mapa antes de salvar.
+    if($('ponto-endereco').value.trim()){
+      b.disabled=true;showMsg('Procurando o endereço no mapa…');
+      await localizarPontoPeloEndereco();
+      b.disabled=false;
+      if(!isNaN(parseFloat($('ponto-lat').value)))showMsg('Marquei a posição pelo endereço. Confira no mapa (arraste o marcador se precisar) e toque em Salvar de novo.');
+      return;
+    }
+    showMsg('Falta marcar a posição do ponto: toque no mapa, use "Usar minha posição" ou digite o endereço.','danger');return;
+  }
   const intervaloDias=parseInt($('ponto-intervalo').value,10);
-  if(!nome){showMsg('Dê um nome ao ponto.','danger');return;}
-  if(isNaN(lat)||isNaN(lng)){showMsg('Marque a posição do ponto no mapa.','danger');return;}
-  if(!(intervaloDias>=1&&intervaloDias<=730)){showMsg('Informe o intervalo em dias (de 1 a 730).','danger');return;}
+  if(!(intervaloDias>=1&&intervaloDias<=730)){showMsg('Informe o intervalo em dias (de 1 a 730).','danger');$('ponto-intervalo').focus();return;}
   const dados={nome,endereco:$('ponto-endereco').value.trim()||null,lat,lng,intervaloDias,obs:$('ponto-obs').value.trim()||null};
-  const b=$('btn-salvar-ponto');b.disabled=true;
+  b.disabled=true;const rotulo=b.innerHTML;b.innerHTML='<i class="ti ti-loader-2"></i> Salvando…';
   try{
+    let gravacao;
     if(_pontoEditandoId){
-      await updateDoc(doc(db,"pontos_descarte",_pontoEditandoId),dados);
+      gravacao=updateDoc(doc(db,"pontos_descarte",_pontoEditandoId),dados);
     }else{
       const ref=doc(colPontos);
       const lote=writeBatch(db);
       const tsUlt=inputDataParaTs($('ponto-ultima').value);
       lote.set(ref,{...dados,ultimaLimpezaTs:tsUlt||null,ultimaFoto:null,ultimaEquipe:null,totalLimpezas:tsUlt?1:0,criadoEm:serverTimestamp()});
       if(tsUlt)lote.set(doc(colLimpezas),{pontoId:ref.id,dataTs:tsUlt,dataBR:tsParaBR(tsUlt),equipe:null,obs:'Informada no cadastro do ponto.',fotos:[],origem:'cadastro',criadoEm:serverTimestamp()});
-      await lote.commit();
+      gravacao=lote.commit();
     }
+    // Se o servidor não responder em 15 s, avisa em vez de ficar parado.
+    await Promise.race([gravacao,new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo-esgotado')),15000))]);
     fecharModalPonto();showMsg('Ponto salvo!');
     _pontosAjustar=true;
-  }catch(e){console.error(e);showMsg('Erro ao salvar o ponto.','danger');}
-  b.disabled=false;
+  }catch(e){
+    console.error('[pontos] salvar',e);
+    if(e&&e.message==='tempo-esgotado')showMsg('O servidor não respondeu. Confira a internet. Se o ponto aparecer na lista, ele já foi salvo.','danger');
+    else if(e&&e.code==='permission-denied')showMsg('O Firebase recusou a gravação (permissão). Confira as regras do Firestore.','danger');
+    else showMsg('Erro ao salvar o ponto: '+escHtml((e&&(e.code||e.message))||'desconhecido'),'danger');
+  }
+  b.disabled=false;b.innerHTML=rotulo;
 }
 
 // ── Registrar limpeza ──
