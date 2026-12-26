@@ -533,7 +533,7 @@
 <div id="modal-senha-corrigir" class="modal-wrap" style="display:none">
   <div class="modal">
     <h3><i class="ti ti-lock" style="color:var(--amber)"></i> Confirmar edição de fotos</h3>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Editar fotos de uma demanda já concluída exige senha de confirmação.</p>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Corrigir fotos de uma demanda ou ação já registrada exige senha de confirmação.</p>
     <div class="field"><label>Senha</label><input type="password" id="input-senha-corrigir" placeholder="••••••••"></div>
     <div class="modal-erro" id="msg-senha-corrigir-erro"><i class="ti ti-alert-circle"></i> Senha incorreta.</div>
     <div class="modal-actions">
@@ -553,6 +553,37 @@
     <div class="modal-actions">
       <button class="btn" id="btn-cancelar-check">Cancelar</button>
       <button class="btn btn-primary" id="btn-confirmar-check"><i class="ti ti-check"></i> Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CORRIGIR FOTOS DE AÇÃO ESPECIAL -->
+<div id="modal-editar-fotos-servico" class="modal-wrap" style="display:none">
+  <div class="modal" style="max-height:92vh;overflow-y:auto">
+    <h3><i class="ti ti-photo-edit" style="color:var(--blue)"></i> Corrigir fotos da ação</h3>
+    <p id="efs-local" style="font-size:13px;font-weight:600;margin:-6px 0 6px;overflow-wrap:anywhere"></p>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px">Troque só a foto que está errada. A outra continua como está.</p>
+    <div class="field">
+      <label>Foto do ANTES — atual</label>
+      <img id="efs-antes-atual" style="display:none" class="photo-preview" alt="Antes atual">
+      <div id="efs-antes-vazio" style="display:none;font-size:12px;color:var(--text3)">Sem foto do antes.</div>
+      <label style="margin-top:8px">Nova foto do antes</label>
+      <input type="file" id="efs-antes-novo" accept="image/*">
+      <img id="efs-antes-novo-prev" style="display:none" class="photo-preview" alt="Antes novo">
+      <label id="efs-antes-remover-wrap" style="display:none;align-items:center;gap:6px;font-size:12px;margin-top:6px"><input type="checkbox" id="efs-antes-remover"> Remover esta foto</label>
+    </div>
+    <div class="field">
+      <label>Foto do DEPOIS — atual</label>
+      <img id="efs-depois-atual" style="display:none" class="photo-preview" alt="Depois atual">
+      <div id="efs-depois-vazio" style="display:none;font-size:12px;color:var(--text3)">Sem foto do depois.</div>
+      <label style="margin-top:8px">Nova foto do depois</label>
+      <input type="file" id="efs-depois-novo" accept="image/*">
+      <img id="efs-depois-novo-prev" style="display:none" class="photo-preview" alt="Depois novo">
+      <label id="efs-depois-remover-wrap" style="display:none;align-items:center;gap:6px;font-size:12px;margin-top:6px"><input type="checkbox" id="efs-depois-remover"> Remover esta foto</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="btn-cancelar-efs" type="button">Cancelar</button>
+      <button class="btn btn-primary" id="btn-salvar-efs" type="button"><i class="ti ti-check"></i> Salvar alterações</button>
     </div>
   </div>
 </div>
@@ -1939,8 +1970,9 @@ async function confirmarCheck(){
 // ══ EDITAR FOTOS DE DEMANDA CONCLUÍDA ═════════════════
 let _editarFotosId=null;
 let _editarFotosIdPendente=null;
-function pedirSenhaEditarFotos(id){
-  _editarFotosIdPendente=id;
+let _editarFotosModoPendente='demanda';
+function pedirSenhaEditarFotos(id,modo='demanda'){
+  _editarFotosIdPendente=id;_editarFotosModoPendente=modo;
   $('input-senha-corrigir').value='';$('msg-senha-corrigir-erro').style.display='none';
   $('modal-senha-corrigir').style.display='flex';
   setTimeout(()=>$('input-senha-corrigir').focus(),150);
@@ -1971,6 +2003,41 @@ async function salvarEditarFotos(){
     fecharModal('modal-editar-fotos');
     showMsg('Foto de conclusão atualizada com sucesso!');
   }catch(e){showMsg('Erro ao salvar a foto.','danger');}
+}
+
+// ══ CORRIGIR FOTOS DE AÇÃO ESPECIAL ═══════════════════
+let _efsId=null;
+function abrirEditarFotosServico(id){
+  const sv=_servicos.find(x=>x._id===id);if(!sv)return;
+  _efsId=id;
+  $('efs-local').textContent=sv.local||'';
+  [['antes','fotoAntes'],['depois','fotoAcao']].forEach(([k,campo])=>{
+    const atual=$('efs-'+k+'-atual');
+    if(sv[campo]){atual.src=sv[campo];atual.style.display='block';}else{atual.style.display='none';atual.removeAttribute('src');}
+    $('efs-'+k+'-vazio').style.display=sv[campo]?'none':'block';
+    $('efs-'+k+'-novo').value='';
+    const prev=$('efs-'+k+'-novo-prev');prev.style.display='none';prev.removeAttribute('src');
+    $('efs-'+k+'-remover').checked=false;
+    $('efs-'+k+'-remover-wrap').style.display=sv[campo]?'flex':'none';
+  });
+  $('btn-salvar-efs').disabled=false;
+  $('modal-editar-fotos-servico').style.display='flex';
+}
+async function salvarEditarFotosServico(){
+  const sv=_servicos.find(x=>x._id===_efsId);if(!sv)return;
+  const upd={};
+  for(const[k,campo]of[['antes','fotoAntes'],['depois','fotoAcao']]){
+    const prev=$('efs-'+k+'-novo-prev');
+    if($('efs-'+k+'-remover').checked)upd[campo]=null;
+    else if(prev.style.display!=='none'&&prev.src)upd[campo]=await comprimirImagem(prev.src);
+  }
+  if(!Object.keys(upd).length){showMsg('Escolha uma nova foto, ou marque "Remover esta foto", para salvar.','danger');return;}
+  const b=$('btn-salvar-efs');b.disabled=true;
+  try{
+    await fbUpdServico(_efsId,upd);
+    fecharModal('modal-editar-fotos-servico');
+    showMsg('Fotos da ação atualizadas!');
+  }catch(e){console.error(e);showMsg('Erro ao salvar as fotos. Tente de novo.','danger');b.disabled=false;}
 }
 
 // ══ NÃO ENCONTRADO ════════════════════════════════════
@@ -3033,6 +3100,7 @@ function areaCardHtml(s, opts={}){
     </div>`:''}
     <div class="demand-actions">
       ${podeConcluir&&s.status!=='concluido'?`<button class="btn-done" data-exec="${s._id}"><i class="ti ti-calendar-check"></i> ${s.status==='aguardando'?'Iniciar serviço':'Registrar conclusão'}</button>`:''}
+      ${s.tipo==='acao'&&(s.fotoAntes||s.fotoAcao)&&(perfil==='secretaria'||perfil==='fiscal')?`<button class="btn btn-sm btn-info" data-editar-fotos-servico="${s._id}"><i class="ti ti-photo-edit"></i> Corrigir fotos</button>`:''}
       ${podeApagar&&s.tipo==='avenida'?`<button class="btn btn-sm btn-info" data-edit-trecho="${s._id}"><i class="ti ti-ruler-2"></i> ${s.extensao?'Editar trecho':'Definir trecho'}</button>`:''}
       ${podeApagar?`<button class="btn-del" data-del-servico="${s._id}"><i class="ti ti-trash"></i> Apagar</button>`:''}
     </div>
@@ -3043,6 +3111,7 @@ function bindAreaCards(container){
   container.querySelectorAll('[data-exec]').forEach(b=>b.addEventListener('click',()=>abrirExecServico(b.dataset.exec)));
   container.querySelectorAll('[data-del-servico]').forEach(b=>b.addEventListener('click',()=>deletarServico(b.dataset.delServico)));
   container.querySelectorAll('[data-edit-trecho]').forEach(b=>b.addEventListener('click',()=>abrirEditarTrecho(b.dataset.editTrecho)));
+  container.querySelectorAll('[data-editar-fotos-servico]').forEach(b=>b.addEventListener('click',()=>pedirSenhaEditarFotos(b.dataset.editarFotosServico,'servico')));
   container.querySelectorAll('.photo-preview[data-src]').forEach(img=>img.addEventListener('click',()=>abrirLightbox(img.dataset.src)));
   container.querySelectorAll('[data-salvar-data-evento-servico]').forEach(b=>b.addEventListener('click',()=>salvarDataEventoServico(b.dataset.salvarDataEventoServico,b)));
 }
@@ -4348,12 +4417,17 @@ document.addEventListener('DOMContentLoaded', ()=>{
   $('check-foto').addEventListener('change',()=>previewFoto($('check-foto'),'check-foto-prev'));
   $('btn-cancelar-editar-fotos').addEventListener('click',()=>fecharModal('modal-editar-fotos'));
   $('btn-salvar-editar-fotos').addEventListener('click',salvarEditarFotos);
+  $('btn-cancelar-efs').addEventListener('click',()=>fecharModal('modal-editar-fotos-servico'));
+  $('btn-salvar-efs').addEventListener('click',salvarEditarFotosServico);
+  $('efs-antes-novo').addEventListener('change',()=>previewFoto($('efs-antes-novo'),'efs-antes-novo-prev'));
+  $('efs-depois-novo').addEventListener('change',()=>previewFoto($('efs-depois-novo'),'efs-depois-novo-prev'));
   $('editar-fotos-depois-novo').addEventListener('change',()=>previewFoto($('editar-fotos-depois-novo'),'editar-fotos-depois-novo-prev'));
   $('btn-cancelar-senha-corrigir').addEventListener('click',()=>fecharModal('modal-senha-corrigir'));
   $('btn-confirmar-senha-corrigir').addEventListener('click',()=>{
     if($('input-senha-corrigir').value===SENHA_CORRIGIR){
       fecharModal('modal-senha-corrigir');
-      abrirEditarFotosConcluida(_editarFotosIdPendente);
+      if(_editarFotosModoPendente==='servico')abrirEditarFotosServico(_editarFotosIdPendente);
+      else abrirEditarFotosConcluida(_editarFotosIdPendente);
     } else {
       $('msg-senha-corrigir-erro').style.display='flex';$('input-senha-corrigir').value='';$('input-senha-corrigir').focus();
     }
