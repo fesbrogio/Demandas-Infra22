@@ -1,4 +1,4 @@
-import './firebase-auth-robo.mjs';
+import '../firebase-auth-robo.mjs';
 // ══════════════════════════════════════════════════════════════════════════
 // Notifica no Telegram as demandas E ações especiais com "Marcar data" cujo
 // evento é amanhã.
