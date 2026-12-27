@@ -36,6 +36,8 @@ jobs:
       - name: Verificar eventos de amanhã e enviar avisos no Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ROBO_EMAIL: ${{ secrets.ROBO_EMAIL }}
+          ROBO_SENHA: ${{ secrets.ROBO_SENHA }}
         run: node scripts/notificar-telegram.mjs
 
       - name: Manter o workflow agendado ativo
