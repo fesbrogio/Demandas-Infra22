@@ -8,6 +8,7 @@
 // (campo "fields" com os tipos), o que permite restaurar depois exatamente
 // como estavam, inclusive datas (timestamps) e fotos.
 
+import './firebase-auth-robo.mjs'; // login do robô (ver o arquivo)
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const PROJECT = 'demandas-limp-rp';
