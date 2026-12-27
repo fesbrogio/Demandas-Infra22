@@ -19,6 +19,9 @@ jobs:
 
       - name: Baixar dados do Firestore
         run: node backup-firestore.mjs
+        env:
+          ROBO_EMAIL: ${{ secrets.ROBO_EMAIL }}
+          ROBO_SENHA: ${{ secrets.ROBO_SENHA }}
 
       - name: Data do backup
         id: data
