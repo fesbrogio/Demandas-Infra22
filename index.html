@@ -267,6 +267,11 @@
   .barra-info button{border:none;background:none;color:var(--blue);font-size:12px;font-family:var(--font);cursor:pointer;text-decoration:underline;padding:4px}
   /* iPhone dá zoom automático ao tocar em campo com fonte menor que 16px */
   @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}
+  /* Login: a conta SUMA não vê os botões de correção (a regra de verdade está nas regras do Firestore) */
+  body.papel-suma [data-editar-fotos],body.papel-suma [data-editar-fotos-servico]{display:none!important}
+  .perfil-usuario{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--text2);margin:0 0 14px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+  .perfil-usuario strong{color:var(--text);overflow-wrap:anywhere}
+  #login-erro{display:none;background:var(--red-bg);border:1px solid var(--red-border);color:var(--red);border-radius:var(--radius);padding:9px 11px;font-size:13px;margin-bottom:12px}
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   @keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
@@ -287,10 +292,24 @@
 </div>
 
 <div class="main">
-  <div id="tela-perfil">
+  <div id="tela-login" style="max-width:380px;margin:32px auto 0">
+    <p class="perfil-title">Gestão de limpeza urbana</p>
+    <p class="perfil-sub">Entre com seu e-mail e senha.</p>
+    <p id="login-carregando" style="font-size:13px;color:var(--text2)"><i class="ti ti-loader-2"></i> Verificando acesso…</p>
+    <form id="login-form" style="display:none" novalidate>
+      <div id="login-erro" role="alert"></div>
+      <div class="field"><label for="login-email">E-mail</label><input type="email" id="login-email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="seu@email.com"></div>
+      <div class="field"><label for="login-senha">Senha</label><input type="password" id="login-senha" autocomplete="current-password" placeholder="••••••••"></div>
+      <button type="submit" class="btn btn-primary" id="btn-login-entrar" style="width:100%;justify-content:center"><i class="ti ti-login"></i> Entrar</button>
+      <p style="text-align:center;margin-top:14px"><button type="button" id="btn-login-esqueci" style="border:none;background:none;color:var(--blue);font-size:13px;font-family:var(--font);cursor:pointer;text-decoration:underline;padding:6px">Esqueci minha senha</button></p>
+    </form>
+  </div>
+
+  <div id="tela-perfil" style="display:none">
+    <div class="perfil-usuario"><span>Conectado como <strong id="perfil-usuario-email"></strong></span><button class="btn btn-sm" id="btn-sair"><i class="ti ti-logout"></i> Sair</button></div>
     <p class="perfil-title">Gestão de limpeza urbana</p>
     <p class="perfil-sub">Selecione seu perfil para acessar o sistema.</p>
-    <p class="perfil-section-label">Secretaria / Relatório</p>
+    <p class="perfil-section-label" id="lbl-secretaria">Secretaria / Relatório</p>
     <div class="perfil-grid">
       <button class="perfil-btn" id="btn-secretaria"><i class="ti ti-building picon"></i><div class="pname">Secretaria</div><div class="pdesc">Registrar e alocar demandas por equipe</div></button>
       <button class="perfil-btn" id="btn-fiscal"><i class="ti ti-eye picon"></i><div class="pname">Relatório</div><div class="pdesc">Painel completo, dashboard e relatórios</div></button>
@@ -512,34 +531,6 @@
     <p id="vinculo-aviso" style="display:none;font-size:12px;color:var(--amber);background:var(--amber-bg);border-radius:var(--radius);padding:8px 10px;margin:0 0 10px">A localização desta demanda é aproximada (só achei a rua). Confira se é mesmo o ponto certo.</p>
     <div id="vinculo-lista"></div>
     <div class="modal-actions"><button class="btn" id="btn-fechar-vinculo" type="button">Não, não é de nenhum ponto</button></div>
-  </div>
-</div>
-
-<!-- MODAL SENHA -->
-<div id="modal-senha" class="modal-wrap" style="display:none">
-  <div class="modal">
-    <h3><i class="ti ti-lock" style="color:var(--amber)"></i> Acesso restrito</h3>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Esta área é exclusiva para servidores autorizados.</p>
-    <div class="field"><label>Senha de acesso</label><input type="password" id="input-senha" placeholder="••••••••"></div>
-    <div class="modal-erro" id="msg-senha-erro"><i class="ti ti-alert-circle"></i> Senha incorreta.</div>
-    <div class="modal-actions">
-      <button class="btn" id="btn-cancelar-senha">Cancelar</button>
-      <button class="btn btn-primary" id="btn-confirmar-senha"><i class="ti ti-login"></i> Entrar</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL SENHA – EDITAR FOTOS DE DEMANDA CONCLUÍDA -->
-<div id="modal-senha-corrigir" class="modal-wrap" style="display:none">
-  <div class="modal">
-    <h3><i class="ti ti-lock" style="color:var(--amber)"></i> Confirmar edição de fotos</h3>
-    <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Corrigir fotos de uma demanda ou ação já registrada exige senha de confirmação.</p>
-    <div class="field"><label>Senha</label><input type="password" id="input-senha-corrigir" placeholder="••••••••"></div>
-    <div class="modal-erro" id="msg-senha-corrigir-erro"><i class="ti ti-alert-circle"></i> Senha incorreta.</div>
-    <div class="modal-actions">
-      <button class="btn" id="btn-cancelar-senha-corrigir">Cancelar</button>
-      <button class="btn btn-primary" id="btn-confirmar-senha-corrigir"><i class="ti ti-login"></i> Confirmar</button>
-    </div>
   </div>
 </div>
 
@@ -876,6 +867,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentSingleTabManager, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc, query, where, orderBy, serverTimestamp, setDoc, getDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 // ══ FIREBASE ══════════════════════════════════════════
@@ -1003,8 +995,6 @@ const BAIRROS_RP = [
 ].sort();
 
 // ══ CONFIG ════════════════════════════════════════════
-const SENHA = 'infra22';
-const SENHA_CORRIGIR = 'corrigir';
 const HORAS_ALERTA = 168;
 const LIMITE_DUPLICADO = 20;
 const EQUIPES = ['Equipe 1','Equipe 2','Equipe 3','Equipe 4','Equipe 5','Equipe 6 (Retroescavadeira)','Demandas ESAL'];
@@ -1020,13 +1010,103 @@ let _demandas=[], _demandasConcluidas=[], _estatisticas=[], _servicos=[];
 let _indicePorRua = new Map();
 const STATUS_ATIVOS = ['pendente','em andamento','revisao'];
 let _charts={}, _mapaInstance=null, _mapaMarkers=[], _mapaRenderToken=0;
-let _destinoSenha='secretaria';
 let secaoAtual='', _execServicoId=null, _tipoServicoSel='bairro';
+
+// ══ LOGIN (Firebase Authentication) ═══════════════════
+// Quem decide o que cada conta pode de verdade são as REGRAS do Firestore
+// (arquivo firestore.rules). O que está aqui só esconde botões e escolhe
+// a tela inicial: mesmo que alguém altere este código no navegador, o banco
+// continua recusando o que a conta não pode fazer.
+const auth=getAuth(app);
+const EMAILS_ADMIN=['fesbrogio@gmail.com','dlp.infra@rp.ribeiraopreto.sp.gov.br'];
+const EMAIL_SUMA='cs392sumabrasil@gmail.com';
+let papel=null; // 'admin' (acesso total) | 'suma' (equipes + relatório)
+const ehAdmin=()=>papel==='admin';
+let _listenersIniciados=false;
+const _listenersAguardando=[];
+function aoLogar(fn){ if(_listenersIniciados)fn(); else _listenersAguardando.push(fn); }
+function iniciarListeners(){
+  if(_listenersIniciados)return;
+  _listenersIniciados=true;
+  _listenersAguardando.splice(0).forEach(fn=>{try{fn();}catch(e){console.error('[listeners]',e);}});
+}
+let _avisouPermissao=false;
+function _erroListener(err){
+  console.error('[firestore]',err&&err.code,err);
+  if(err&&err.code==='permission-denied'&&!_avisouPermissao){
+    _avisouPermissao=true;
+    try{showMsg('Sem permissão para ler os dados. Saia e entre de novo; se continuar, avise o administrador.','danger');}catch(e){}
+  }
+}
+function erroLogin(t){const e=$('login-erro');e.textContent=t||'';e.style.display=t?'block':'none';}
+function mostrarLogin(msg){
+  $('tela-login').style.display='block';
+  $('login-carregando').style.display='none';
+  $('login-form').style.display='block';
+  $('tela-perfil').style.display='none';$('tela-app').style.display='none';$('header-right').style.display='none';
+  if(msg)erroLogin(msg);
+}
+function traduzErroLogin(e){
+  switch(e&&e.code){
+    case 'auth/invalid-credential':case 'auth/wrong-password':case 'auth/user-not-found':case 'auth/invalid-email':
+      return 'E-mail ou senha incorretos.';
+    case 'auth/missing-password':return 'Digite a senha.';
+    case 'auth/too-many-requests':return 'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.';
+    case 'auth/network-request-failed':return 'Sem conexão com a internet. Confira o sinal e tente de novo.';
+    case 'auth/user-disabled':return 'Esta conta foi desativada.';
+    default:return 'Não foi possível entrar ('+((e&&e.code)||'erro')+').';
+  }
+}
+async function entrarComEmail(ev){
+  if(ev)ev.preventDefault();
+  erroLogin('');
+  const email=$('login-email').value.trim().toLowerCase();
+  const senha=$('login-senha').value;
+  if(!email){erroLogin('Digite o e-mail.');return;}
+  if(!senha){erroLogin('Digite a senha.');return;}
+  const b=$('btn-login-entrar');b.disabled=true;b.innerHTML='<i class="ti ti-loader-2"></i> Entrando…';
+  try{await signInWithEmailAndPassword(auth,email,senha);$('login-senha').value='';}
+  catch(e){erroLogin(traduzErroLogin(e));}
+  finally{b.disabled=false;b.innerHTML='<i class="ti ti-login"></i> Entrar';}
+}
+async function recuperarSenha(){
+  erroLogin('');
+  const email=$('login-email').value.trim().toLowerCase();
+  if(!email){erroLogin('Digite seu e-mail acima e toque em "Esqueci minha senha" de novo.');return;}
+  try{
+    await sendPasswordResetEmail(auth,email);
+    erroLogin('');
+    const e=$('login-erro');e.textContent='Se este e-mail tiver cadastro, enviamos um link para criar uma nova senha. Olhe a caixa de entrada e o spam.';e.style.display='block';
+  }catch(err){erroLogin(traduzErroLogin(err));}
+}
+async function sair(){
+  try{await signOut(auth);}catch(e){}
+  location.reload(); // recomeça limpo: sem dados nem listeners da conta anterior
+}
+let _authResolveu=false;
+setTimeout(()=>{if(!_authResolveu){mostrarLogin('A verificação de acesso demorou. Confira a internet e tente entrar.');}},15000);
+onAuthStateChanged(auth,user=>{
+  _authResolveu=true;
+  if(!user){papel=null;mostrarLogin();return;}
+  const email=(user.email||'').toLowerCase();
+  papel=EMAILS_ADMIN.includes(email)?'admin':(email===EMAIL_SUMA?'suma':null);
+  if(!papel){mostrarLogin('Esta conta não tem permissão para usar o sistema.');signOut(auth).catch(()=>{});return;}
+  erroLogin('');
+  document.body.classList.toggle('papel-suma',papel==='suma');
+  $('perfil-usuario-email').textContent=email;
+  // A conta da SUMA só enxerga Relatório e as equipes.
+  $('btn-secretaria').style.display=ehAdmin()?'':'none';
+  $('btn-pontos').style.display=ehAdmin()?'':'none';
+  $('lbl-secretaria').textContent=ehAdmin()?'Secretaria / Relatório':'Relatório';
+  $('tela-login').style.display='none';
+  if(!perfil){$('tela-perfil').style.display='block';}
+  iniciarListeners();
+});
 
 // ══ FIREBASE LISTENERS ════════════════════════════════
 // Demandas ativas: carregam primeiro e liberam a tela rapidamente (é o que a
 // maioria das telas do dia a dia usa — Nova, Gerenciar, Equipe, Revisão, Mapa).
-onSnapshot(query(col, where("status","in",STATUS_ATIVOS), orderBy("criadoEm","desc")), snap=>{
+aoLogar(()=>onSnapshot(query(col, where("status","in",STATUS_ATIVOS), orderBy("criadoEm","desc")), snap=>{
   _demandas = snap.docs.map(d=>({_id:d.id,...d.data()}));
   _demandas.sort((a,b)=>{
     if(a.prioridade==='urgente'&&b.prioridade!=='urgente') return -1;
@@ -1034,7 +1114,7 @@ onSnapshot(query(col, where("status","in",STATUS_ATIVOS), orderBy("criadoEm","de
     return 0;
   });
   renderAtual();
-});
+},_erroListener));
 // Demandas concluídas: hoje o registro completo de cada uma tem duas fotos em
 // base64 embutidas, e são centenas — juntas, ~45 MB baixados de uma vez, toda
 // vez que a página abre (medido em teste real: 45 MB, 12 segundos, ver conversa
@@ -1053,7 +1133,7 @@ onSnapshot(query(col, where("status","in",STATUS_ATIVOS), orderBy("criadoEm","de
 // fato abre uma dessas telas, não mais sempre.
 const colConcluidasResumo = collection(db,"demandas_concluidas_resumo");
 let _concluidasCarregadas=false;
-onSnapshot(query(colConcluidasResumo, orderBy("criadoEm","desc")), snap=>{
+aoLogar(()=>onSnapshot(query(colConcluidasResumo, orderBy("criadoEm","desc")), snap=>{
   _demandasConcluidas = snap.docs.map(d=>({_id:d.id,...d.data()}));
   // Reconstrói o índice por rua UMA VEZ aqui (custo O(n), uma passada), em vez de
   // cada card ativo varrer as concluídas inteiras toda vez que a tela desenha.
@@ -1066,7 +1146,7 @@ onSnapshot(query(colConcluidasResumo, orderBy("criadoEm","desc")), snap=>{
   });
   _concluidasCarregadas=true;
   renderDependentesDeConcluidas();
-});
+},_erroListener));
 
 // Busca a lista COMPLETA de concluídas (com fotos) uma única vez, sob demanda —
 // não é mais um listener permanente. Fica guardada em cache (_demandasConcluidasCompletas)
@@ -1153,6 +1233,7 @@ function dadosDetalhados(){
 // Roda em segundo plano, uma vez por sessão, quando a lista completa é baixada.
 let _resumoReparado=false;
 async function repararResumoConcluidas(completas){
+  if(!ehAdmin())return; // só administradores gravam o reparo automático
   if(_resumoReparado||!_concluidasCarregadas)return;
   _resumoReparado=true;
   const porId=new Map(_demandasConcluidas.map(d=>[d._id,d]));
@@ -1179,22 +1260,23 @@ async function repararResumoConcluidas(completas){
   console.warn(`[resumo] ${ok}/${ops.length} reparo(s) concluído(s).`);
 }
 
-onSnapshot(query(colStats,orderBy("mesISO","asc")), snap=>{
+aoLogar(()=>onSnapshot(query(colStats,orderBy("mesISO","asc")), snap=>{
   _estatisticas = snap.docs.map(d=>({_id:d.id,...d.data()}));
   if(secaoAtual==='dashboard') renderDashboard();
-});
-onSnapshot(query(colServicos,orderBy("criadoEm","desc")), snap=>{
+},_erroListener));
+aoLogar(()=>onSnapshot(query(colServicos,orderBy("criadoEm","desc")), snap=>{
   _servicos = snap.docs.map(d=>({_id:d.id,...d.data()}));
   if(secaoAtual==='servicos'||secaoAtual==='localizacao') renderAtual();
-});
+},_erroListener));
 
 const fbAdd = data => addDoc(col,{...data,criadoEm:serverTimestamp()});
 const fbUpd = (id,data) => updateDoc(doc(db,"demandas",id),data);
-const fbDel = id => deleteDoc(doc(db,"demandas",id));
-const fbStat = (mesISO,dados) => setDoc(doc(db,"estatisticas_mensais",mesISO),dados);
+const exigirAdmin=()=>{if(!ehAdmin())throw new Error('Sem permissão');};
+const fbDel = id => {exigirAdmin();return deleteDoc(doc(db,"demandas",id));};
+const fbStat = (mesISO,dados) => {exigirAdmin();return setDoc(doc(db,"estatisticas_mensais",mesISO),dados);};
 const fbAddServico = data => addDoc(colServicos,{...data,criadoEm:serverTimestamp()});
 const fbUpdServico = (id,data) => updateDoc(doc(db,"servicos_area",id),data);
-const fbDelServico = id => deleteDoc(doc(db,"servicos_area",id));
+const fbDelServico = id => {exigirAdmin();return deleteDoc(doc(db,"servicos_area",id));};
 
 
 // ══ BUSCA E FILTROS EM BOTÕES ═════════════════════════
@@ -1488,6 +1570,8 @@ function filtrarPorMes(lista,mesISO,campo='dataConclusao'){
 
 // ══ NAVEGAÇÃO ══════════════════════════════════════════
 function entrarComo(p){
+  if(!papel)return;
+  if(papel==='suma'&&(p==='secretaria'||p==='pontos'))return; // conta SUMA não entra nessas áreas
   perfil=p;
   $('tela-perfil').style.display='none';
   $('tela-app').style.display='block';
@@ -1972,10 +2056,11 @@ let _editarFotosId=null;
 let _editarFotosIdPendente=null;
 let _editarFotosModoPendente='demanda';
 function pedirSenhaEditarFotos(id,modo='demanda'){
+  // Só as contas de administrador corrigem fotos (a conta SUMA nem vê o botão).
+  if(!ehAdmin()){showMsg('Sem permissão para corrigir fotos.','danger');return;}
   _editarFotosIdPendente=id;_editarFotosModoPendente=modo;
-  $('input-senha-corrigir').value='';$('msg-senha-corrigir-erro').style.display='none';
-  $('modal-senha-corrigir').style.display='flex';
-  setTimeout(()=>$('input-senha-corrigir').focus(),150);
+  if(modo==='servico')abrirEditarFotosServico(id);
+  else abrirEditarFotosConcluida(id);
 }
 async function abrirEditarFotosConcluida(id){
   _editarFotosId=id;
@@ -4350,16 +4435,11 @@ document.addEventListener('DOMContentLoaded', ()=>{
   carregarClima();
   setInterval(carregarClima, 30*60*1000);
   // Perfil
-  $('btn-secretaria').addEventListener('click',()=>{
-    _destinoSenha='secretaria';
-    $('input-senha').value='';$('msg-senha-erro').style.display='none';$('modal-senha').style.display='flex';
-    setTimeout(()=>$('input-senha').focus(),150);
-  });
-  $('btn-pontos').addEventListener('click',()=>{
-    _destinoSenha='pontos';
-    $('input-senha').value='';$('msg-senha-erro').style.display='none';$('modal-senha').style.display='flex';
-    setTimeout(()=>$('input-senha').focus(),150);
-  });
+  $('btn-secretaria').addEventListener('click',()=>entrarComo('secretaria'));
+  $('btn-pontos').addEventListener('click',()=>entrarComo('pontos'));
+  $('login-form').addEventListener('submit',entrarComEmail);
+  $('btn-login-esqueci').addEventListener('click',recuperarSenha);
+  $('btn-sair').addEventListener('click',sair);
   iniciarPontos();
   $('btn-fiscal').addEventListener('click',()=>entrarComo('fiscal'));
   document.querySelectorAll('.equipe-btn').forEach(btn=>{
@@ -4375,14 +4455,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // Voltar
   $('btn-voltar-header').addEventListener('click',voltarPerfil);
   $('btn-voltar-app').addEventListener('click',voltarPerfil);
-
-  // Senha
-  $('btn-cancelar-senha').addEventListener('click',()=>fecharModal('modal-senha'));
-  $('btn-confirmar-senha').addEventListener('click',()=>{
-    if($('input-senha').value===SENHA){fecharModal('modal-senha');entrarComo(_destinoSenha);}
-    else{$('msg-senha-erro').style.display='flex';$('input-senha').value='';$('input-senha').focus();}
-  });
-  $('input-senha').addEventListener('keydown',e=>{if(e.key==='Enter')$('btn-confirmar-senha').click();});
 
   // Nova demanda
   $('btn-enviar-demanda').addEventListener('click',enviarDemanda);
@@ -4422,17 +4494,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
   $('efs-antes-novo').addEventListener('change',()=>previewFoto($('efs-antes-novo'),'efs-antes-novo-prev'));
   $('efs-depois-novo').addEventListener('change',()=>previewFoto($('efs-depois-novo'),'efs-depois-novo-prev'));
   $('editar-fotos-depois-novo').addEventListener('change',()=>previewFoto($('editar-fotos-depois-novo'),'editar-fotos-depois-novo-prev'));
-  $('btn-cancelar-senha-corrigir').addEventListener('click',()=>fecharModal('modal-senha-corrigir'));
-  $('btn-confirmar-senha-corrigir').addEventListener('click',()=>{
-    if($('input-senha-corrigir').value===SENHA_CORRIGIR){
-      fecharModal('modal-senha-corrigir');
-      if(_editarFotosModoPendente==='servico')abrirEditarFotosServico(_editarFotosIdPendente);
-      else abrirEditarFotosConcluida(_editarFotosIdPendente);
-    } else {
-      $('msg-senha-corrigir-erro').style.display='flex';$('input-senha-corrigir').value='';$('input-senha-corrigir').focus();
-    }
-  });
-  $('input-senha-corrigir').addEventListener('keydown',e=>{if(e.key==='Enter')$('btn-confirmar-senha-corrigir').click();});
 
   // Não encontrado
   $('btn-cancelar-nao-encontrado').addEventListener('click',()=>fecharModal('modal-nao-encontrado'));
