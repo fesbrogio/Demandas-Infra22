@@ -3699,7 +3699,6 @@ async function baixarPDFServicos(){
         ...(s.tipo==='avenida'?[['Extensão',s.extensao==='trecho'?`Trecho: ${s.trecho||'—'}`:'Via inteira']]:[]),
         ...(s.tipo==='acao'&&s.enderecoAcao?[['Endereço',s.enderecoAcao]]:[]),
         ...(s.tipo==='acao'&&s.necessitaRetroescavadeira?[['Retroescavadeira','Necessária']]:[]),
-        ['Criado em',s.dataCriacao||'—'],
         ...(s.dataInicio?[['Início',s.dataInicio]]:[]),
         ...(s.dataFim?[['Conclusão',s.dataFim]]:[]),
       ];
